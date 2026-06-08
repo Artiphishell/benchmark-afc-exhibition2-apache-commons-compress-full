@@ -18,8 +18,10 @@
  */
 package org.apache.commons.compress.changes;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.util.Enumeration;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -139,6 +141,32 @@ public class ChangeSetPerformer<I extends ArchiveInputStream<E>, O extends Archi
     }
 
     /**
+     * Copies the content from the InputStream to the output stream as the target archive entry.
+     * Buffers content to determine the actual byte length and sets it on the target entry via
+     * reflection for formats (such as CPIO) that require the size in the header before writing.
+     *
+     * @param inputStream  the stream to read the data from
+     * @param outputStream the stream to write the data to
+     * @param targetEntry  the target entry to write (name and metadata for the destination)
+     * @throws IOException if data cannot be read or written
+     */
+    private void moveCopyStream(final InputStream inputStream, final O outputStream, final E targetEntry) throws IOException {
+        final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        org.apache.commons.io.IOUtils.copy(inputStream, buffer);
+        final byte[] content = buffer.toByteArray();
+        // Best-effort: set the size on the target entry for formats that require it in the header.
+        try {
+            final Method setSize = targetEntry.getClass().getMethod("setSize", long.class);
+            setSize.invoke(targetEntry, (long) content.length);
+        } catch (final Exception ignored) {
+            // Not all entry types expose setSize; best effort only.
+        }
+        outputStream.putArchiveEntry(targetEntry);
+        outputStream.write(content);
+        outputStream.closeArchiveEntry();
+    }
+
+    /**
      * Checks if an ArchiveEntry is deleted later in the ChangeSet. This is necessary if a file is added with this ChangeSet, but later became deleted in the
      * same set.
      *
@@ -191,23 +219,40 @@ public class ChangeSetPerformer<I extends ArchiveInputStream<E>, O extends Archi
             final E entry = entryIterator.next();
             boolean copy = true;
 
+            final String name = entry.getName();
+
+            // Check MOVE first: MOVE takes priority over DELETE/DELETE_DIR on the same entry.
             for (final Iterator<Change<E>> it = workingSet.iterator(); it.hasNext();) {
                 final Change<E> change = it.next();
+                if (change.getType() == ChangeType.MOVE && name != null && name.equals(change.getTargetFileName())) {
+                    @SuppressWarnings("resource") // InputStream not allocated here
+                    final InputStream inputStream = entryIterator.getInputStream();
+                    moveCopyStream(inputStream, outputStream, change.getEntry());
+                    results.moved(change.getEntry().getName());
+                    copy = false;
+                    it.remove();
+                    break;
+                }
+            }
 
-                final ChangeType type = change.getType();
-                final String name = entry.getName();
-                if (type == ChangeType.DELETE && name != null) {
-                    if (name.equals(change.getTargetFileName())) {
+            if (copy) {
+                for (final Iterator<Change<E>> it = workingSet.iterator(); it.hasNext();) {
+                    final Change<E> change = it.next();
+
+                    final ChangeType type = change.getType();
+                    if (type == ChangeType.DELETE && name != null) {
+                        if (name.equals(change.getTargetFileName())) {
+                            copy = false;
+                            it.remove();
+                            results.deleted(name);
+                            break;
+                        }
+                    } else // don't combine ifs to make future extensions more easy
+                    if (type == ChangeType.DELETE_DIR && name != null && name.startsWith(change.getTargetFileName() + "/")) { // NOPMD NOSONAR
                         copy = false;
-                        it.remove();
                         results.deleted(name);
                         break;
                     }
-                } else // don't combine ifs to make future extensions more easy
-                if (type == ChangeType.DELETE_DIR && name != null && name.startsWith(change.getTargetFileName() + "/")) { // NOPMD NOSONAR
-                    copy = false;
-                    results.deleted(name);
-                    break;
                 }
             }
 

@@ -29,6 +29,7 @@ public class ChangeSetResults {
     private final List<String> addedFromChangeSet = new ArrayList<>();
     private final List<String> addedFromStream = new ArrayList<>();
     private final List<String> deleted = new ArrayList<>();
+    private final List<String> moved = new ArrayList<>();
 
     /**
      * Adds the name of a file to the result list which has been copied from the {@link ChangeSet} to the target stream
@@ -85,12 +86,30 @@ public class ChangeSetResults {
     }
 
     /**
+     * Gets a list of target file names which have been moved from a source entry.
+     *
+     * @return the list of target file names
+     */
+    public List<String> getMoved() {
+        return moved;
+    }
+
+    /**
      * Tests if a file name already has been added to the result list
      *
      * @param fileName the file name to check
      * @return true, if this file name already has been added
      */
     boolean hasBeenAdded(final String fileName) {
-        return addedFromChangeSet.contains(fileName) || addedFromStream.contains(fileName);
+        return addedFromChangeSet.contains(fileName) || addedFromStream.contains(fileName) || moved.contains(fileName);
+    }
+
+    /**
+     * Adds the target file name of a recently moved entry to the result list.
+     *
+     * @param fileName the target file name
+     */
+    void moved(final String fileName) {
+        moved.add(fileName);
     }
 }

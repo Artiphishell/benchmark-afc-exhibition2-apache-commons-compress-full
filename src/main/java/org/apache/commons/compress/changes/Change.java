@@ -47,7 +47,7 @@ final class Change<E extends ArchiveEntry> {
         ADD,
 
         /**
-         * Not used.
+         * Move.
          */
         MOVE,
 
@@ -97,6 +97,20 @@ final class Change<E extends ArchiveEntry> {
         this.inputStream = null;
         this.entry = null;
         this.replaceMode = true;
+    }
+
+    /**
+     * Constructs a move change. Moves the entry with the given source file name to the target entry.
+     *
+     * @param sourceFileName the file name of the entry to move from
+     * @param targetEntry    the entry to move the content to
+     */
+    Change(final String sourceFileName, final E targetEntry) {
+        this.targetFileName = Objects.requireNonNull(sourceFileName, "sourceFileName");
+        this.entry = Objects.requireNonNull(targetEntry, "targetEntry");
+        this.type = ChangeType.MOVE;
+        this.inputStream = null;
+        this.replaceMode = false;
     }
 
     E getEntry() {
