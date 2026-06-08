@@ -145,6 +145,9 @@ public class ChangeSetPerformer<I extends ArchiveInputStream<E>, O extends Archi
      * Buffers content to determine the actual byte length and sets it on the target entry via
      * reflection for formats (such as CPIO) that require the size in the header before writing.
      *
+     * <p>Note: the entire entry content is buffered in memory. For very large entries this may
+     * require significant heap space. Callers should ensure sufficient memory is available.</p>
+     *
      * @param inputStream  the stream to read the data from
      * @param outputStream the stream to write the data to
      * @param targetEntry  the target entry to write (name and metadata for the destination)
@@ -158,7 +161,7 @@ public class ChangeSetPerformer<I extends ArchiveInputStream<E>, O extends Archi
         try {
             final Method setSize = targetEntry.getClass().getMethod("setSize", long.class);
             setSize.invoke(targetEntry, (long) content.length);
-        } catch (final Exception ignored) {
+        } catch (final ReflectiveOperationException ignored) {
             // Not all entry types expose setSize; best effort only.
         }
         outputStream.putArchiveEntry(targetEntry);
@@ -225,7 +228,7 @@ public class ChangeSetPerformer<I extends ArchiveInputStream<E>, O extends Archi
             for (final Iterator<Change<E>> it = workingSet.iterator(); it.hasNext();) {
                 final Change<E> change = it.next();
                 if (change.getType() == ChangeType.MOVE && name != null && name.equals(change.getTargetFileName())) {
-                    @SuppressWarnings("resource") // InputStream not allocated here
+                    @SuppressWarnings("resource") // InputStream is owned and closed by entryIterator
                     final InputStream inputStream = entryIterator.getInputStream();
                     moveCopyStream(inputStream, outputStream, change.getEntry());
                     results.moved(change.getEntry().getName());
