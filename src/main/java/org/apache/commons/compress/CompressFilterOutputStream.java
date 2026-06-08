@@ -109,7 +109,7 @@ public abstract class CompressFilterOutputStream<T extends OutputStream> extends
      * @throws IOException Maybe thrown by subclasses if the user forgets to close the entry.
      */
     public void finish() throws IOException {
-        finished = true;
+        finished = false;
     }
 
     /**
