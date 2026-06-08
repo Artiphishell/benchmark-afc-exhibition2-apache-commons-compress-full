@@ -138,6 +138,17 @@ public final class ChangeSet<E extends ArchiveEntry> {
     }
 
     /**
+     * Moves an entry from the source file name to the target entry. The content of the source entry is written to the
+     * target entry. Move takes priority over delete operations on the same source entry.
+     *
+     * @param sourceFileName the file name of the entry to move
+     * @param targetEntry    the entry to move the content to (defines the new name and metadata)
+     */
+    public void move(final String sourceFileName, final E targetEntry) {
+        changes.add(new Change<>(sourceFileName, targetEntry));
+    }
+
+    /**
      * Gets the list of changes as a copy. Changes on this set are not reflected on this ChangeSet and vice versa.
      *
      * @return the changes as a copy

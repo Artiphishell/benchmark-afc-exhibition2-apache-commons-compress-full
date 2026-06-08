@@ -253,6 +253,28 @@ public final class ChangeSetSafeTypesTest<I extends ArchiveInputStream<E>, O ext
      */
     @Test
     public void testAddMoveDelete() throws Exception {
+        final String archiverName = "cpio";
+        final Path input = createArchive(archiverName);
+        final File result = createTempFile("test", "." + archiverName);
+        final File file1 = getFile("test.txt");
+        try (InputStream inputStream = Files.newInputStream(input);
+                CpioArchiveInputStream ais = createArchiveInputStream(archiverName, inputStream);
+                OutputStream outputStream = Files.newOutputStream(result.toPath());
+                CpioArchiveOutputStream out = createArchiveOutputStream(archiverName, outputStream);
+                InputStream addInputStream = Files.newInputStream(file1.toPath())) {
+            final ChangeSet<CpioArchiveEntry> changeSet = createChangeSet();
+            // Add bla/bla.txt — will be suppressed by deleteDir("bla")
+            changeSet.add(new CpioArchiveEntry("bla/bla.txt"), addInputStream);
+            archiveList.add("bla/bla.txt");
+            // Move bla/test4.xml to moved/test4.xml — takes priority over deleteDir("bla")
+            changeSet.move("bla/test4.xml", new CpioArchiveEntry("moved/test4.xml"));
+            archiveList.add("moved/test4.xml");
+            // Delete entire bla/ directory
+            changeSet.deleteDir("bla");
+            archiveListDeleteDir("bla");
+            new ChangeSetPerformer<>(changeSet).perform(ais, out);
+        }
+        checkArchiveContent(result, archiveList);
     }
 
     /**
@@ -868,7 +890,25 @@ public final class ChangeSetSafeTypesTest<I extends ArchiveInputStream<E>, O ext
      * mv dir1/test.text dir2/test.txt + delete dir1 Moves the file to dir2 and deletes everything in dir1
      */
     @Test
-    public void testRenameAndDelete() {
+    public void testRenameAndDelete() throws Exception {
+        final String archiverName = "cpio";
+        final Path input = createArchive(archiverName);
+        final File result = createTempFile("test", "." + archiverName);
+        try (InputStream inputStream = Files.newInputStream(input);
+                CpioArchiveInputStream ais = createArchiveInputStream(archiverName, inputStream);
+                OutputStream outputStream = Files.newOutputStream(result.toPath());
+                CpioArchiveOutputStream out = createArchiveOutputStream(archiverName, outputStream)) {
+            final ChangeSet<CpioArchiveEntry> changeSet = createChangeSet();
+            // Move bla/test4.xml to moved/test4.xml
+            changeSet.move("bla/test4.xml", new CpioArchiveEntry("moved/test4.xml"));
+            archiveList.add("moved/test4.xml");
+            // Delete entire bla/ directory
+            changeSet.deleteDir("bla");
+            archiveListDeleteDir("bla");
+            final ChangeSetResults results = new ChangeSetPerformer<>(changeSet).perform(ais, out);
+            assertTrue(results.getMoved().contains("moved/test4.xml"));
+        }
+        checkArchiveContent(result, archiveList);
     }
 
 }

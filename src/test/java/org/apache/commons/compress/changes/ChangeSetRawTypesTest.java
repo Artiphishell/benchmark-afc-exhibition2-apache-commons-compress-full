@@ -247,7 +247,33 @@ public final class ChangeSetRawTypesTest extends AbstractTest {
      * @throws Exception Thrown on test failure. Thrown on test failure.
      */
     @Test
+    @SuppressWarnings({ "unchecked", "rawtypes" })
     public void testAddMoveDelete() throws Exception {
+        final String archiverName = "cpio";
+        final Path inputPath = createArchive(archiverName);
+        final Path result = Files.createTempFile("test", "." + archiverName);
+        try (InputStream inputStream = Files.newInputStream(inputPath);
+                ArchiveInputStream archiveInputStream = factory.createArchiveInputStream(archiverName, inputStream);
+                OutputStream newOutputStream = Files.newOutputStream(result);
+                ArchiveOutputStream archiveOutputStream = factory.createArchiveOutputStream(archiverName, newOutputStream);
+                InputStream addInputStream = Files.newInputStream(getPath("test.txt"))) {
+            setLongFileMode(archiveOutputStream);
+            final ChangeSet changeSet = new ChangeSet();
+            // Add bla/bla.txt — will be suppressed by deleteDir("bla")
+            changeSet.add(new CpioArchiveEntry("bla/bla.txt"), addInputStream);
+            archiveList.add("bla/bla.txt");
+            // Move bla/test4.xml to moved/test4.xml — takes priority over deleteDir("bla")
+            changeSet.move("bla/test4.xml", new CpioArchiveEntry("moved/test4.xml"));
+            archiveList.add("moved/test4.xml");
+            // Delete entire bla/ directory
+            changeSet.deleteDir("bla");
+            archiveListDeleteDir("bla");
+            new ChangeSetPerformer(changeSet).perform(archiveInputStream, archiveOutputStream);
+        } finally {
+            checkArchiveContent(result, archiveList);
+            forceDelete(inputPath);
+            forceDelete(result);
+        }
     }
 
     /**
@@ -880,7 +906,30 @@ public final class ChangeSetRawTypesTest extends AbstractTest {
      * mv dir1/test.text dir2/test.txt + delete dir1 Moves the file to dir2 and deletes everything in dir1
      */
     @Test
-    public void testRenameAndDelete() {
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void testRenameAndDelete() throws Exception {
+        final String archiverName = "cpio";
+        final Path inputPath = createArchive(archiverName);
+        final Path result = Files.createTempFile("test", "." + archiverName);
+        try (InputStream inputStream = Files.newInputStream(inputPath);
+                ArchiveInputStream archiveInputStream = factory.createArchiveInputStream(archiverName, inputStream);
+                OutputStream newOutputStream = Files.newOutputStream(result);
+                ArchiveOutputStream archiveOutputStream = factory.createArchiveOutputStream(archiverName, newOutputStream)) {
+            setLongFileMode(archiveOutputStream);
+            final ChangeSet changeSet = new ChangeSet();
+            // Move bla/test4.xml to moved/test4.xml
+            changeSet.move("bla/test4.xml", new CpioArchiveEntry("moved/test4.xml"));
+            archiveList.add("moved/test4.xml");
+            // Delete entire bla/ directory
+            changeSet.deleteDir("bla");
+            archiveListDeleteDir("bla");
+            final ChangeSetResults results = new ChangeSetPerformer(changeSet).perform(archiveInputStream, archiveOutputStream);
+            assertTrue(results.getMoved().contains("moved/test4.xml"));
+        } finally {
+            checkArchiveContent(result, archiveList);
+            forceDelete(inputPath);
+            forceDelete(result);
+        }
     }
 
 }

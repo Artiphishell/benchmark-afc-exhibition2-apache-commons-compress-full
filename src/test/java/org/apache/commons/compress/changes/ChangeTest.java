@@ -48,7 +48,7 @@ public class ChangeTest {
 
     @Test
     public void testFailsToCreateChangeTakingThreeArgumentsThrowsNullPointerException() {
-        assertThrows(NullPointerException.class, () -> new Change<>(null, null));
+        assertThrows(NullPointerException.class, () -> new Change<>(null, (Change.ChangeType) null));
     }
 
 }
